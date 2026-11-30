@@ -13,8 +13,8 @@ on:
         type: choice
         default: serialize
         options:
-          - serialize
-          - multiplex
+        - serialize
+        - multiplex
       ScriptURL:
         description: Script URL (?a=1&b=2)
         required: true
@@ -24,18 +24,21 @@ on:
         type: choice
         default: ubuntu-24.04
         options:
-          - ubuntu-24.04
-          - ubuntu-22.04
-          - ubuntu-24.04-arm
-          - ubuntu-22.04-arm
-          - ubuntu-slim
-          - windows-2025
-          - windows-2022
-          - windows-11-arm
-          - macos-26-intel
-          - macos-26
-          - macos-15-intel
-          - macos-15
+        - ubuntu-26.04
+        - ubuntu-24.04
+        - ubuntu-22.04
+        - ubuntu-26.04-arm
+        - ubuntu-24.04-arm
+        - ubuntu-22.04-arm
+        - ubuntu-slim
+        - windows-2025
+        - windows-2022
+        - windows-11-arm
+        - xcode-27
+        - macos-26-intel
+        - macos-26
+        - macos-15-intel
+        - macos-15
       TotalJobCount:
         description: Max serialized jobs (Ignored in multiplex mode)
         default: "2"
