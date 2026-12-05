@@ -8,21 +8,18 @@ on:
         description: "Dry Run (print variables, skip script execution)"
         type: boolean
         default: false
-      DistMode:
-        description: "Distribution Mode"
-        type: choice
-        default: serialize
-        options:
-        - serialize
-        - multiplex
+      Multiplex:
+        description: "Multiplex mode (true = multiplex Cartesian product, false = serialize)"
+        type: boolean
+        default: false
       ScriptURL:
         description: Script URL (?a=1&b=2)
         required: true
         type: string
       RunnerMachine:
-        description: Runner
+        description: Runner OS
         type: choice
-        default: ubuntu-24.04
+        default: ubuntu-26.04
         options:
         - ubuntu-26.04
         - ubuntu-24.04
@@ -40,13 +37,13 @@ on:
         - macos-15-intel
         - macos-15
       TotalJobCount:
-        description: Max serialized jobs (Ignored in multiplex mode)
+        description: Max serialized jobs (Ignored when Multiplex is true)
         default: "2"
         type: choice
         options: ["2","3","4","5","6","7","8","9","10","11","12","13","14","15","16"]
       CommonVars: { description: "Pipe-delimited Common KEY=VAL", type: string }
       DistributedVar:
-        description: "Distributed Arrays (e.g. x={1,2}|y={a,b})"
+        description: "Distributed Arrays (e.g. runner={ubuntu-24.04,ubuntu-26.04}|x={1,2})"
         type: string
       JobAVars: { description: "Job A vars as KEY=VAL", type: string }
       JobBVars: { description: "Job B vars as KEY=VAL", type: string }
@@ -71,7 +68,7 @@ defaults:
 
 env:
   DryRun: ${{ github.event.inputs.DryRun }}
-  DistMode: ${{ github.event.inputs.DistMode }}
+  Multiplex: ${{ github.event.inputs.Multiplex }}
   ScriptURL: ${{ github.event.inputs.ScriptURL }}
   CommonVars: ${{ github.event.inputs.CommonVars }}
   DistributedVar: ${{ github.event.inputs.DistributedVar }}
@@ -106,13 +103,14 @@ jobs:
           # Generate alphabet A through Z for Job IDs dynamically
           arr=({A..Z})
           max=${{ github.event.inputs.TotalJobCount }}
+          default_runner="${{ github.event.inputs.RunnerMachine }}"
           dist_input="$DistributedVar"
-          mode="$DistMode"
+          multiplex="$Multiplex"
 
           matrix_json="["
 
           # MULTIPLEX MODE: Cartesian Product via bash brace expansion
-          if [[ "$mode" == "multiplex" && -n "$dist_input" ]]; then
+          if [[ "$multiplex" == "true" && -n "$dist_input" ]]; then
 
             # Remove any wrapping parentheses (e.g., convert `x=({1..5})` to `x={1..5}`)
             clean_input="${dist_input//[()]/}"
@@ -126,10 +124,24 @@ jobs:
             for (( i=0; i<${#combinations[@]}; i++ )); do
               # Map to A-Z. If combinations > 26, fallback to numerical e.g., Job26
               job_id="${arr[$i]:-Job$i}"
-              dist_vars_for_job="${combinations[$i]}"
+              raw_combo="${combinations[$i]}"
+              job_runner="$default_runner"
+              dist_vars_for_job=""
+
+              IFS='|' read -ra PARTS <<< "$raw_combo"
+              for part in "${PARTS[@]}"; do
+                k="${part%%=*}"
+                v="${part#*=}"
+                if [[ "${k,,}" == "runner" && -n "$v" ]]; then
+                  job_runner="${v//\"/}"
+                else
+                  [[ -n "$dist_vars_for_job" ]] && dist_vars_for_job+="|"
+                  dist_vars_for_job+="$part"
+                fi
+              done
 
               if [[ $i -gt 0 ]]; then matrix_json+=","; fi
-              matrix_json+='{"JobID":"'"$job_id"'", "DistVars":"'"$dist_vars_for_job"'"}'
+              matrix_json+='{"JobID":"'"$job_id"'", "job_runner":"'"$job_runner"'", "DistVars":"'"$dist_vars_for_job"'"}'
             done
 
           # SERIALIZE MODE: Parallel Zip up to `TotalJobCount`
@@ -154,17 +166,23 @@ jobs:
 
             for (( i=0; i<max; i++ )); do
               job_id="${arr[$i]:-Job$i}"
+              job_runner="$default_runner"
               dist_vars_for_job=""
 
               for v_name in "${var_names[@]}"; do
                 eval "val=\${dist_arr_${v_name}[$i]:-}"
+                clean_val="${val//\"/}"
 
-                if [[ -n "$dist_vars_for_job" ]]; then dist_vars_for_job+="|"; fi
-                dist_vars_for_job+="${v_name}=${val}"
+                if [[ "${v_name,,}" == "runner" ]]; then
+                  [[ -n "$clean_val" ]] && job_runner="$clean_val"
+                else
+                  if [[ -n "$dist_vars_for_job" ]]; then dist_vars_for_job+="|"; fi
+                  dist_vars_for_job+="${v_name}=${val}"
+                fi
               done
 
               if [[ $i -gt 0 ]]; then matrix_json+=","; fi
-              matrix_json+='{"JobID":"'"$job_id"'", "DistVars":"'"$dist_vars_for_job"'"}'
+              matrix_json+='{"JobID":"'"$job_id"'", "job_runner":"'"$job_runner"'", "DistVars":"'"$dist_vars_for_job"'"}'
             done
           fi
 
@@ -174,7 +192,7 @@ jobs:
 
   matrix_runner:
     needs: matrix_builder
-    runs-on: ${{ github.event.inputs.RunnerMachine }}
+    runs-on: ${{ matrix.job_runner || inputs.RunnerMachine }}
     strategy:
       fail-fast: false
       matrix:
@@ -182,6 +200,7 @@ jobs:
 
     env:
       JobID: ${{ matrix.JobID }}
+      job_runner: ${{ matrix.job_runner }}
       DistVars: ${{ matrix.DistVars }}
 
     steps:
