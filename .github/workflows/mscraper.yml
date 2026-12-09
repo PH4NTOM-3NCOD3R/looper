@@ -160,7 +160,7 @@ jobs:
             export ROOT_RESERVE_MB="${ROOT_RESERVE_MB:-4096}"
             export TEMP_RESERVE_MB="${TEMP_RESERVE_MB:-256}"
             export SWAP_SIZE_MB="${SWAP_SIZE_MB:-2048}"
-            export slim="0"
+            export slim="0" xClean=false
             export codebase="https://gist.github.com/rokibhasansagar"
             export _cssr_hash="7ed57ea607f13e1f3c2f61c4470f4462"
             export _cssr_ref="03017813804c653593943d615b7eb2436e792661"
