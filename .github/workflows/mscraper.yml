@@ -157,14 +157,10 @@ jobs:
         # if: matrix.scraper != 'mangaFire'
         run: |
           if [[ ! -f "/data/.maximized.lock" ]]; then
-            export ROOT_RESERVE_MB="${ROOT_RESERVE_MB:-4096}"
-            export TEMP_RESERVE_MB="${TEMP_RESERVE_MB:-256}"
-            export SWAP_SIZE_MB="${SWAP_SIZE_MB:-2048}"
-            export slim="0" xClean=false
-            export codebase="https://gist.github.com/rokibhasansagar"
-            export _cssr_hash="7ed57ea607f13e1f3c2f61c4470f4462"
-            export _cssr_ref="03017813804c653593943d615b7eb2436e792661"
-            curl -sL --retry 5 --retry-connrefused "${codebase}/${_cssr_hash}/raw/${_cssr_ref}/cssr.sh" | bash
+            export xClean=false
+            export codebase="https://gist.github.com/rokibhasansagar/7ed57ea607f13e1f3c2f61c4470f4462"
+            export script_ref="$(git ls-remote -q "${codebase}" HEAD | awk '{print $1}')"
+            curl -sL --retry 5 --retry-connrefused "${codebase}/raw/${script_ref}/cssr.sh" | bash
           fi
 
       - name: Install Python Scraper Dependencies
@@ -204,10 +200,9 @@ jobs:
       - name: Run Legacy MangaFire Scraper
         if: matrix.scraper == 'mangaFire'
         run: |
-          export scriptBase="https://gist.github.com/rokibhasansagar"
-          export scriptSource="a69a21842a238d8fea4dc1c28fdb7d44"
-          export scriptRef=$(git ls-remote -q "${scriptBase}/${scriptSource}" HEAD | awk '{print $1}')
-          export ScriptURL="${scriptBase}/${scriptSource}/raw/${scriptRef}/00script.sh"
+          export codebase="https://gist.github.com/rokibhasansagar/a69a21842a238d8fea4dc1c28fdb7d44"
+          export scriptRef=$(git ls-remote -q "${codebase}" HEAD | awk '{print $1}')
+          export ScriptURL="${codebase}/raw/${scriptRef}/00script.sh"
           echo "§ ScriptURL=${ScriptURL}"
           echo
           curl -sL --retry 5 --retry-connrefused "${ScriptURL}" | bash
